@@ -1,0 +1,15 @@
+# 影刀 MCP 接入 Codex 示例
+# 复制到 ~/.codex/config.toml，把路径改成你自己的，然后重启 Codex。
+
+[mcp_servers.yingdao]
+command = 'C:\Python39\python.exe'
+args = ['C:\tools\yingdao-mcp\server.py']
+startup_timeout_sec = 60
+tool_timeout_sec = 120
+
+[mcp_servers.yingdao.env]
+PYTHONUTF8 = '1'
+PYTHONIOENCODING = 'utf-8'
+STUDIO_MCP_DEBUG = '0'
+# 影刀端口自动探测失败时，可手动指定：
+# STUDIO_MCP_URL = 'http://127.0.0.1:42500'

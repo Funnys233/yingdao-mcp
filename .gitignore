@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+*.log
+endpoint.cache
+.venv/
+venv/
+.idea/
+.vscode/
+*.xlsx
