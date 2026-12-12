@@ -1,5 +1,29 @@
 # yingdao-mcp
 
+让 Codex、Claude Desktop、Cursor 等 MCP 客户端连接影刀 RPA。仓库提供两个独立入口，均使用 Python 标准库。
+
+| 使用场景 | 入口 | 已验证环境 |
+| --- | --- | --- |
+| 在 Windows 上连接运行中的影刀 Studio | [Studio 代理](server.py) | 影刀 6.3.x、6.4.x |
+| 在 Mac 上查看、预览和编辑本地流程 | [本地流程编辑器](macos/README.md) | 影刀 1.22.20，明文 `package_version = 2` 工程 |
+
+## macOS 本地流程编辑器 0.2.0
+
+从本地工程读取指令，可增删日志、注释、无参数子流程及其调用。不需要 Studio 开放 MCP 端口。默认只读，写入功能需单独启用。请先用独立测试应用验证，写入前关闭设计器并等待同步完成。
+
+克隆仓库后，在仓库根目录用合成样例试跑。以下命令不会读取你的影刀应用。
+
+```sh
+cd macos
+python3 -B flow_local.py index
+python3 -B flow_local.py preview example.json
+python3 -B -m unittest -q
+```
+
+[Mac 安装与 MCP 配置](macos/README.md) · [空白应用示例](macos/blank-demo.json) · [设计器实测记录](macos/STUDIO-TEST.md) · [MIT 许可](LICENSE)
+
+## Windows Studio 代理
+
 把 **影刀 Studio（ShadowBot）** 内置的 MCP 端点接到任意 MCP 客户端（Codex、Claude Desktop、Cursor、Cline 等）的 stdio 代理。
 
 影刀 Studio 在本地回环地址上开了一个内部 MCP 端点，**端口每次启动都会变**，6.4.x 起还要求每个请求带上会话头。这个代理负责：自动找端口、自动握手、自动维持和重建会话，客户端只需要连一个本地 stdio 进程。
