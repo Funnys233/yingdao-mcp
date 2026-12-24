@@ -1,5 +1,5 @@
 import { getAuthStatus } from './lib/auth.mjs';
-import { findCompanyErrors, getJobDiagnosis, searchTenants } from './lib/connector.mjs';
+import { findCompanyErrors, getJobDiagnosis, getTaskConfig, listRobotConfigs, searchTenants } from './lib/connector.mjs';
 import { ensureCollaborator } from './lib/console.mjs';
 import { resolveActivityNames, runShadowBotUi } from './lib/shadowbot_client.mjs';
 
@@ -72,6 +72,42 @@ const TOOLS = [
         max_log_pages: { type: 'integer', description: 'Maximum log pages (200 rows/page, default 5, max 10).' },
       },
       required: ['tenant_id', 'space_id', 'job_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'connector_list_robot_configs',
+    description:
+      'Read-only overview of a company/space connector /task configuration page: robots, time slots, robot-bound task schedules, and optional shops/storages/alarm configs. Passwords, secrets, tokens, and webhooks are always redacted.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        company_name: { type: 'string', description: 'Company name keyword (optional if tenant_id is provided).' },
+        tenant_id: { type: 'string', description: 'Explicit tenantId.' },
+        space_id: { type: 'string', description: 'Explicit spaceId.' },
+        space_name: { type: 'string', description: 'Optional space name filter.' },
+        keyword: { type: 'string', description: 'Optional filter over taskId, name, appName, shopName, account.' },
+        include_tasks: { type: 'boolean', description: 'Include robot-bound tasks and schedule fields (default true).' },
+        include_shops: { type: 'boolean', description: 'Include enterprise shops list (default false).' },
+        include_storages: { type: 'boolean', description: 'Include enterprise storage targets with secrets redacted (default false).' },
+        include_alarm: { type: 'boolean', description: 'Include enterprise alarm config with webhooks/secrets redacted (default false).' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'connector_get_task_config',
+    description:
+      'Read-only full inspection of one connector task drawer (all config tabs): task custom params, extra params, app default input params, storage config, retry config, and robot/trigger schedule binding. All passwords, secrets, tokens, and webhooks are strictly redacted.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tenant_id: { type: 'string', description: 'Tenant ID of the company.' },
+        space_id: { type: 'string', description: 'Space ID.' },
+        task_id: { type: 'string', description: 'Task ID.' },
+        app_id: { type: 'string', description: 'Optional platformAppId (auto-inferred from robot binding if omitted).' },
+      },
+      required: ['tenant_id', 'space_id', 'task_id'],
       additionalProperties: false,
     },
   },
@@ -168,6 +204,25 @@ async function handleToolCall(name, args = {}) {
         spaceId: args.space_id,
         jobId: args.job_id,
         maxLogPages: args.max_log_pages || 5,
+      });
+    case 'connector_list_robot_configs':
+      return listRobotConfigs({
+        companyName: args.company_name || '',
+        tenantId: args.tenant_id || '',
+        spaceId: args.space_id || '',
+        spaceName: args.space_name || '',
+        keyword: args.keyword || '',
+        includeTasks: args.include_tasks !== false,
+        includeShops: Boolean(args.include_shops),
+        includeStorages: Boolean(args.include_storages),
+        includeAlarm: Boolean(args.include_alarm),
+      });
+    case 'connector_get_task_config':
+      return getTaskConfig({
+        tenantId: args.tenant_id,
+        spaceId: args.space_id,
+        taskId: args.task_id,
+        appId: args.app_id || '',
       });
     case 'console_ensure_collaborator':
       return ensureCollaborator({

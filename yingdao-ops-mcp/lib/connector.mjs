@@ -204,17 +204,40 @@ async function fetchTaskJobsPage({ tenantId, spaceId, runDate, status, page = 1,
   };
 }
 
-export async function findCompanyErrors({
-  companyName = '',
-  tenantId = '',
-  spaceId = '',
-  spaceName = '',
-  runDate = '',
-  status = 'all_errors',
-  keyword = '',
-  size = 50,
-} = {}) {
-  const date = runDate || todayInShanghai();
+const SENSITIVE_KEY_RE = /(?:pass(?:word)?|pwd|secret|token|webhook|authcode|apikey|accesskey|privatekey|授权码)/i;
+const SENSITIVE_PARAM_NAME_RE = /(?:密码|口令|密钥|授权码|password|passwd|pwd|secret|token|webhook|apikey|accesskey|privatekey)/i;
+
+export function redactConfigValue(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => redactConfigValue(item));
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (SENSITIVE_KEY_RE.test(k) && v !== null && v !== undefined && v !== '') {
+        out[k] = `<REDACTED len=${String(v).length}>`;
+      } else {
+        out[k] = redactConfigValue(v);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+export function redactTaskParams(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const name = String(item.name || item.paramName || '');
+    if (SENSITIVE_PARAM_NAME_RE.test(name) && item.value !== null && item.value !== undefined && item.value !== '') {
+      return { ...item, value: `<REDACTED len=${String(item.value).length}>` };
+    }
+    return { ...item };
+  });
+}
+
+async function resolveTenantSpace({ companyName = '', tenantId = '', spaceId = '', spaceName = '' } = {}) {
   let targetTenantId = String(tenantId || '').trim();
   let targetTenantName = String(companyName || '').trim();
   let targetSpaceId = String(spaceId || '').trim();
@@ -274,6 +297,35 @@ export async function findCompanyErrors({
     targetSpaceId = matched.spaceId;
     targetSpaceName = matched.spaceName;
   }
+
+  return {
+    ok: true,
+    tenantId: targetTenantId,
+    tenantName: targetTenantName,
+    spaceId: targetSpaceId,
+    spaceName: targetSpaceName,
+  };
+}
+
+export async function findCompanyErrors({
+  companyName = '',
+  tenantId = '',
+  spaceId = '',
+  spaceName = '',
+  runDate = '',
+  status = 'all_errors',
+  keyword = '',
+  size = 50,
+} = {}) {
+  const date = runDate || todayInShanghai();
+  const resolved = await resolveTenantSpace({ companyName, tenantId, spaceId, spaceName });
+  if (!resolved.ok) return resolved;
+  const {
+    tenantId: targetTenantId,
+    tenantName: targetTenantName,
+    spaceId: targetSpaceId,
+    spaceName: targetSpaceName,
+  } = resolved;
 
   const pageSize = Math.min(Math.max(Number(size) || 50, 1), 100);
   let rows = [];
@@ -429,4 +481,219 @@ export async function getJobDiagnosis({ tenantId, spaceId, jobId, maxLogPages = 
       resolvedActivities,
     },
   };
+}
+
+async function safeConnectorData(label, path, { method = 'GET', tenantId, spaceId, query, body }, warnings) {
+  try {
+    const resp = await connectorFetch(path, { method, tenantId, spaceId, query, body });
+    const json = resp.json || {};
+    if (!resp.ok || (json.code !== undefined && Number(json.code) !== 200)) {
+      warnings.push(`${label} failed (${json.code ?? resp.status}): ${json.msg || json.message || 'unknown'}`);
+      return null;
+    }
+    return json.data ?? null;
+  } catch (err) {
+    warnings.push(`${label} error: ${String(err?.message || err)}`);
+    return null;
+  }
+}
+
+export async function listRobotConfigs({
+  companyName = '',
+  tenantId = '',
+  spaceId = '',
+  spaceName = '',
+  keyword = '',
+  includeTasks = true,
+  includeShops = false,
+  includeStorages = false,
+  includeAlarm = false,
+} = {}) {
+  const resolved = await resolveTenantSpace({ companyName, tenantId, spaceId, spaceName });
+  if (!resolved.ok) return resolved;
+  const { tenantId: tid, tenantName, spaceId: sid, spaceName: sName } = resolved;
+
+  const warnings = [];
+  const [robotsRaw, timeSlotsRaw] = await Promise.all([
+    safeConnectorData('queryRobot', '/connector/company/robot/queryRobot', {
+      method: 'GET', tenantId: tid, spaceId: sid, query: { page: 1, size: 999 },
+    }, warnings),
+    safeConnectorData('time-slots', '/connector/company/time-slots', {
+      method: 'GET', tenantId: tid, spaceId: sid,
+    }, warnings),
+  ]);
+
+  const result = {
+    ok: true,
+    tenantId: tid,
+    tenantName,
+    spaceId: sid,
+    spaceName: sName,
+    robots: Array.isArray(robotsRaw) ? robotsRaw : [],
+    timeSlots: Array.isArray(timeSlotsRaw) ? timeSlotsRaw : [],
+  };
+
+  if (includeTasks) {
+    const robotTasksRaw = await safeConnectorData('queryRobotTask', '/connector/company/robot/queryRobotTask', {
+      method: 'POST', tenantId: tid, spaceId: sid, body: { page: 1, size: 200 },
+    }, warnings);
+    const kw = String(keyword || '').trim().toLowerCase();
+    result.robotTasks = (Array.isArray(robotTasksRaw) ? robotTasksRaw : []).map((r) => {
+      const tasks = (Array.isArray(r.robotTasks) ? r.robotTasks : []).filter((t) => {
+        if (!kw) return true;
+        return [t.id, t.name, t.platformAppName, t.shopName, t.account, t.platformName]
+          .some((v) => String(v || '').toLowerCase().includes(kw));
+      });
+      return {
+        robotId: r.robotId != null ? String(r.robotId) : '',
+        robotName: r.robotName || '',
+        desktopUuid: r.desktopUuid || '',
+        robotLoginAccount: r.robotLoginAccount || '',
+        robotStatus: r.robotStatus || '',
+        taskCount: r.taskCount ?? tasks.length,
+        matchedTaskCount: tasks.length,
+        overload: Boolean(r.overload),
+        actualDuration: r.actualDuration ?? null,
+        tasks: tasks.map((t) => ({
+          taskId: t.id != null ? String(t.id) : '',
+          name: t.name || '',
+          platformAppId: t.platformAppId != null ? String(t.platformAppId) : '',
+          platformAppName: t.platformAppName || '',
+          platformName: t.platformName || '',
+          shopName: t.shopName || '',
+          account: t.account || '',
+          sequence: t.sequence ?? null,
+          scheduleType: t.scheduleType || '',
+          timeSlotId: t.timeSlotId != null ? String(t.timeSlotId) : '',
+          timeSlotName: t.timeSlotName || '',
+          timeSlotStartTime: t.timeSlotStartTime || '',
+          timeSlotEndTime: t.timeSlotEndTime || '',
+          outputDataTime: t.outputDataTime || '',
+          runtimeLength: t.runtimeLength ?? null,
+          estimatedRunTime: t.estimatedRunTime || '',
+          lockedRobot: Boolean(t.lockedRobot),
+          taskJobId: t.taskJobId != null ? String(t.taskJobId) : '',
+          taskStatus: t.taskStatus || '',
+          taskStatusName: t.taskStatusName || '',
+        })),
+      };
+    });
+  }
+
+  if (includeShops) {
+    const shopsRaw = await safeConnectorData('account/shops', '/connector/company/account/shops', {
+      method: 'GET', tenantId: tid, spaceId: sid, query: { shopName: '', platformType: '' },
+    }, warnings);
+    result.shops = Array.isArray(shopsRaw) ? shopsRaw : [];
+  }
+
+  if (includeStorages) {
+    const storagesRaw = await safeConnectorData('config/storages', '/connector/company/config/storages', {
+      method: 'GET', tenantId: tid, spaceId: sid,
+    }, warnings);
+    result.storages = redactConfigValue(Array.isArray(storagesRaw) ? storagesRaw : []);
+  }
+
+  if (includeAlarm) {
+    const alarmRaw = await safeConnectorData('alarmGroup/detail', '/connector/company/config/alarmGroup/detail', {
+      method: 'GET', tenantId: tid, spaceId: sid,
+    }, warnings);
+    result.alarmConfig = alarmRaw ? redactConfigValue(alarmRaw) : null;
+  }
+
+  if (warnings.length > 0) result.warnings = warnings;
+  return result;
+}
+
+export async function getTaskConfig({ tenantId, spaceId, taskId, appId = '' } = {}) {
+  const tid = String(tenantId || '').trim();
+  const sid = String(spaceId || '').trim();
+  const taskIdStr = String(taskId || '').trim();
+  if (!tid || !sid || !taskIdStr) {
+    throw new Error('tenant_id, space_id, and task_id are all required.');
+  }
+
+  const warnings = [];
+  const [paramsRaw, extraParamsRaw, storageRaw, retryRaw, robotTasksRaw] = await Promise.all([
+    safeConnectorData('displayTaskParam', '/connector/company/task/displayTaskParam', {
+      method: 'GET', tenantId: tid, spaceId: sid, query: { taskId: taskIdStr },
+    }, warnings),
+    safeConnectorData('displayTaskExtraParam', '/connector/company/task/displayTaskExtraParam', {
+      method: 'GET', tenantId: tid, spaceId: sid, query: { taskId: taskIdStr },
+    }, warnings),
+    safeConnectorData('displayTaskStorageConfig', '/connector/company/task/displayTaskStorageConfig', {
+      method: 'GET', tenantId: tid, spaceId: sid, query: { taskId: taskIdStr },
+    }, warnings),
+    safeConnectorData('retry-config', `/connector/company/task/${encodeURIComponent(taskIdStr)}/retry-config`, {
+      method: 'GET', tenantId: tid, spaceId: sid,
+    }, warnings),
+    safeConnectorData('queryRobotTask', '/connector/company/robot/queryRobotTask', {
+      method: 'POST', tenantId: tid, spaceId: sid, body: { page: 1, size: 200 },
+    }, warnings),
+  ]);
+
+  let triggerAndRobot = null;
+  for (const r of Array.isArray(robotTasksRaw) ? robotTasksRaw : []) {
+    const matched = (Array.isArray(r.robotTasks) ? r.robotTasks : []).find(
+      (t) => String(t.id ?? t.taskId ?? '') === taskIdStr
+    );
+    if (matched) {
+      triggerAndRobot = {
+        robotId: r.robotId != null ? String(r.robotId) : '',
+        robotName: r.robotName || '',
+        desktopUuid: r.desktopUuid || '',
+        robotLoginAccount: r.robotLoginAccount || '',
+        robotStatus: r.robotStatus || '',
+        taskCount: r.taskCount ?? null,
+        task: {
+          taskId: taskIdStr,
+          name: matched.name || '',
+          platformAppId: matched.platformAppId != null ? String(matched.platformAppId) : '',
+          platformAppName: matched.platformAppName || '',
+          platformName: matched.platformName || '',
+          shopName: matched.shopName || '',
+          account: matched.account || '',
+          sequence: matched.sequence ?? null,
+          scheduleType: matched.scheduleType || '',
+          timeSlotId: matched.timeSlotId != null ? String(matched.timeSlotId) : '',
+          timeSlotName: matched.timeSlotName || '',
+          timeSlotStartTime: matched.timeSlotStartTime || '',
+          timeSlotEndTime: matched.timeSlotEndTime || '',
+          runTime: matched.runTime || '',
+          outputDataTime: matched.outputDataTime || '',
+          runtimeLength: matched.runtimeLength ?? null,
+          estimatedRunTime: matched.estimatedRunTime || '',
+          lockedRobot: Boolean(matched.lockedRobot),
+          taskJobId: matched.taskJobId != null ? String(matched.taskJobId) : '',
+          taskStatus: matched.taskStatus || '',
+          taskStatusName: matched.taskStatusName || '',
+        },
+      };
+      break;
+    }
+  }
+
+  const effectiveAppId = String(appId || triggerAndRobot?.task?.platformAppId || '').trim();
+  let defaultInputParams = [];
+  if (effectiveAppId) {
+    const inputRaw = await safeConnectorData('queryInputParams', '/connector/platform/app/queryInputParams', {
+      method: 'GET', tenantId: tid, spaceId: sid, query: { id: effectiveAppId },
+    }, warnings);
+    defaultInputParams = redactTaskParams(inputRaw);
+  }
+
+  const out = {
+    ok: true,
+    tenantId: tid,
+    spaceId: sid,
+    taskId: taskIdStr,
+    params: redactTaskParams(paramsRaw),
+    extraParams: redactTaskParams(extraParamsRaw),
+    defaultInputParams,
+    storageConfig: storageRaw ? redactConfigValue(storageRaw) : null,
+    retryConfig: retryRaw ? redactConfigValue(retryRaw) : null,
+    triggerAndRobot,
+  };
+  if (warnings.length > 0) out.warnings = warnings;
+  return out;
 }

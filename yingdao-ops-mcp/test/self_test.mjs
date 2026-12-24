@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { encryptConnectorPassword, encryptConsolePassword, maskAccount } from '../lib/auth.mjs';
-import { classifyError, parseLogDiagnostics, todayInShanghai } from '../lib/connector.mjs';
+import { classifyError, parseLogDiagnostics, redactConfigValue, redactTaskParams, todayInShanghai } from '../lib/connector.mjs';
 import { resolveActivityNames } from '../lib/shadowbot_client.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -89,6 +89,29 @@ function testTriageAndParser() {
   console.log('[PASS] Error triage & Traceback parser');
 }
 
+function testRedaction() {
+  const redacted = redactConfigValue({
+    host: 'db.internal',
+    password: 'EncryptedValue==',
+    nested: { webhook: 'https://example.com/hook', secret: 'abc123', name: 'mysql' },
+    emptyPwd: '',
+  });
+  assert.equal(redacted.host, 'db.internal');
+  assert.match(redacted.password, /^<REDACTED len=\d+>$/);
+  assert.match(redacted.nested.webhook, /^<REDACTED len=\d+>$/);
+  assert.match(redacted.nested.secret, /^<REDACTED len=\d+>$/);
+  assert.equal(redacted.nested.name, 'mysql');
+  assert.equal(redacted.emptyPwd, '');
+
+  const params = redactTaskParams([
+    { name: '默认下载天数', value: '30', type: 'int' },
+    { name: '导出密码', value: 'secret123', type: 'str' },
+  ]);
+  assert.equal(params[0].value, '30');
+  assert.equal(params[1].value, '<REDACTED len=9>');
+  console.log('[PASS] Config & param redaction helpers');
+}
+
 function testResolveActivity() {
   const res = resolveActivityNames({ activityIds: [] });
   assert.equal(res.ok, true);
@@ -144,7 +167,7 @@ function testMcpStdio() {
 
         const tools = await rpc(2, 'tools/list', {});
         const toolNames = (tools.result?.tools || []).map((t) => t.name);
-        assert.equal(toolNames.length, 7, `Expected 7 tools, got ${toolNames.length}: ${toolNames.join(', ')}`);
+        assert.equal(toolNames.length, 9, `Expected 9 tools, got ${toolNames.length}: ${toolNames.join(', ')}`);
 
         const health = await rpc(3, 'tools/call', { name: 'ops_health_check', arguments: { test_login: true } });
         assert.equal(health.result?.isError, false);
@@ -166,7 +189,7 @@ function testMcpStdio() {
         child.stdin.end();
         child.once('exit', () => {
           assert.equal(stderr.trim(), '', `Unexpected stderr: ${stderr}`);
-          console.log('[PASS] MCP stdio JSON-RPC handshake, tools/list (7), ops_health_check');
+          console.log('[PASS] MCP stdio JSON-RPC handshake, tools/list (9), ops_health_check');
           resolve();
         });
       } catch (e) {
@@ -179,6 +202,7 @@ function testMcpStdio() {
 
 await testCrypto();
 testTriageAndParser();
+testRedaction();
 testResolveActivity();
 await testMcpStdio();
 console.log('ALL SELF-TESTS PASSED');

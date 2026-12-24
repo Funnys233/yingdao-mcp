@@ -41,6 +41,8 @@
 | `connector_search_tenants` | 按公司名搜索租户与空间（不受监控台飞书台账限制） |
 | `connector_find_errors` | 一键查公司异常并自动分类（`ops` / `element` / `code`） |
 | `connector_job_diagnosis` | 一键拉取运行记录与分页 RPA 日志，提取 Traceback、`_block`、XPath 与本地解析的指令集名 |
+| `connector_list_robot_configs` | 只读查看企业机器人、时间槽、绑定任务调度及可选店铺/存储/告警配置（自动脱敏密码/密钥/Webhook） |
+| `connector_get_task_config` | 只读查看单任务「应用详情」全部配置（入参、额外参数、默认参数、存储配置、异常重试、机器人触发绑定；自动脱敏） |
 | `console_ensure_collaborator` | 一键搜索应用/指令集（排 `--副本`）、核对权限并自动添加协作开发者 |
 | `resolve_activity_name` | 只读扫描本地 ShadowBot `package.json`，映射 `activity_<id>` 到指令集显示名 |
 | `shadowbot_client_action` | 封装 `shadowbot_ui.ps1`，在 `xbot-bash` 不可用时通过 UIAutomation 切换/打开应用 |

@@ -15,7 +15,7 @@ description: >-
 | 阶段 | 必选 / 首选工具 | 缺失或失败时的处理 |
 | --- | --- | --- |
 | **0. 自检** | `yingdao_ops`：`ops_health_check(test_login=true)`<br>`yingdao`：`xbot-bash app info`（需进 Studio 时） | 若工具不存在，先提醒用户注册对应 MCP（`yingdao-ops-mcp/server.mjs` + `.env`，及 `server.py`）并重启客户端；仅在用户同意或 `.env` 未配 / 403 验证码时回退到 [web-apis.md](./references/web-apis.md) |
-| **1. 查异常与日志** | `connector_find_errors` → `connector_job_diagnosis`（同步查看 `errorScreenshotUrl`） | 失败/被 403 拦截时回退浏览器同源接口 |
+| **1. 查异常与日志** | `connector_find_errors` → `connector_job_diagnosis`（同步查看 `errorScreenshotUrl`）；需核对任务参数/重试/存储/机器人配置时用 `connector_list_robot_configs`、`connector_get_task_config` | 失败/被 403 拦截时回退浏览器同源接口 |
 | **2. 分诊** | 根据 `category`（`ops` / `element` / `code`）与截图分流 | `ops` 类直接输出结论收口 |
 | **3. 应用加协作** | `console_ensure_collaborator(app_name, app_type="app")` | 严禁传数字 `userId`；回退 Tab 3 接口 |
 | **4. 指令集定位与加协作** | `resolve_activity_name` → `console_ensure_collaborator(app_name, app_type="activity")` | 本地未缓存时先用 `shadowbot_client_action` 打开应用读 `process11` |
