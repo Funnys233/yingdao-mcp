@@ -4,11 +4,32 @@
 
 ## 快速配置
 
-1. 打开同目录下的 [.env](./.env) 文件，填入账号密码（**不要**在对话里明文发送密码）：
+1. 复制同目录下的 `.env.example` 为 `.env`，填入账号密码（**不要**在对话里明文发送密码，也不要提交 `.env`）：
    - `CONNECTOR_ACCOUNT` / `CONNECTOR_PASSWORD`（具有管理员权限的影刀连接器账号；`CONNECTOR_LOGIN_TYPE=auto` 会自动按是否包含 `@` 区分普通账号与 RPA 账号登录接口）。
    - `CONSOLE_ACCOUNT` / `CONSOLE_PASSWORD`（本地影刀开发账号，如 `DemoUser8@example`，用于给应用与指令集自动加协作）。
-2. MCP 每次在凭证为空时会自动重读 `.env`，填完保存后**无需重启 Antigravity**即可生效。
-3. 可让 AI 直接调用 `ops_health_check` 验证两套接口直登是否成功（返回值已脱敏，绝不回传明文密码或 Token）。
+2. 在你的 MCP 客户端配置中注册本 Server（建议与根目录 `server.py` 提供的 `yingdao` Studio MCP 同时配置）：
+   - **Claude Desktop / Cursor / 通用 JSON**：
+     ```json
+     {
+       "mcpServers": {
+         "yingdao_ops": {
+           "command": "node",
+           "args": ["C:\\tools\\yingdao-mcp\\yingdao-ops-mcp\\server.mjs"]
+         }
+       }
+     }
+     ```
+   - **Codex（`~/.codex/config.toml`）**：
+     ```toml
+     [mcp_servers.yingdao_ops]
+     command = 'node'
+     args = ['C:\tools\yingdao-mcp\yingdao-ops-mcp\server.mjs']
+     startup_timeout_sec = 30
+     tool_timeout_sec = 120
+     ```
+   - 完整双 MCP 示例见 [../examples/claude-desktop.json](../examples/claude-desktop.json) 与 [../examples/codex-config.toml](../examples/codex-config.toml)。
+3. 改完 MCP 客户端配置后**重启客户端**使工具生效（`.env` 凭证在为空时会自动重读）。
+4. 配合 [../skills/yingdao-connector-debug/SKILL.md](../skills/yingdao-connector-debug/SKILL.md) 使用，先让 AI 调用 `ops_health_check` 验证两套接口直登是否成功（返回值已脱敏，绝不回传明文密码或 Token）。
 
 > **说明**：如果某次登录触发图形验证码或二次验证（403 / redirectUrl），MCP 会直接提示回退到浏览器已登录标签页处理，不会尝试绕过验证。
 

@@ -1,11 +1,24 @@
 # yingdao-mcp
 
-让 Codex、Claude Desktop、Cursor 等 MCP 客户端连接影刀 RPA。仓库提供两个独立入口，均使用 Python 标准库。
+让 Codex、Claude Desktop、Cursor 等 MCP 客户端连接影刀 RPA。仓库包含三个独立组件：
 
-| 使用场景 | 入口 | 已验证环境 |
+| 使用场景 | 入口 | 依赖 / 环境 |
 | --- | --- | --- |
-| 在 Windows 上连接运行中的影刀 Studio | [Studio 代理](server.py) | 影刀 6.3.x、6.4.x |
-| 在 Mac 上查看、预览和编辑本地流程 | [本地流程编辑器](macos/README.md) | 影刀 1.22.20，明文 `package_version = 2` 工程 |
+| 在 Windows 上连接运行中的影刀 Studio（`yingdao` / `xbot-bash`） | [Studio 代理](server.py) | Python 3.7+ 标准库；影刀 6.3.x、6.4.x |
+| 直连影刀数据连接器与控制台官方 API 排错、加协作、切客户端（`yingdao_ops`） | [Ops API MCP](yingdao-ops-mcp/README.md) | Node.js（零依赖）；Windows（UI 切换脚本） |
+| 在 Mac 上查看、预览和编辑本地流程 | [本地流程编辑器](macos/README.md) | Python 3；影刀 1.22.20，明文 `package_version = 2` 工程 |
+
+配套 Agent Skill：[skills/yingdao-connector-debug/SKILL.md](skills/yingdao-connector-debug/SKILL.md)（排错 SOP 与 MCP 路由；注意装 Skill **不会**自动注册 MCP Server，请按下面步骤同时配置 `yingdao` 与 `yingdao_ops`）。
+
+## 数据连接器排错套装（`yingdao_ops` + `yingdao` + Skill）
+
+若要让任意 Agent 按完整排错闭环自动调用影刀 MCP，请完成三步：
+
+1. **配置账号**：复制 `yingdao-ops-mcp/.env.example` 为 `yingdao-ops-mcp/.env`，填入本地账号密码（`.env` 已忽略，切勿提交到仓库）。
+2. **同时注册双 MCP**：参考 [examples/claude-desktop.json](examples/claude-desktop.json) 或 [examples/codex-config.toml](examples/codex-config.toml)，把 `yingdao`（`server.py`）与 `yingdao_ops`（`yingdao-ops-mcp/server.mjs`）都写入客户端配置并重启客户端。
+3. **安装 Skill**：将 `skills/yingdao-connector-debug/` 复制到你的 Agent Skills 目录，开工后可先让 AI 跑 `ops_health_check` 与 `xbot-bash app info` 自检。
+
+> 注：`SKILL.md` 中引用的可选伴随技能 `yingdao-rpa-dev` 尚未收录进本仓库，不影响排错 MCP 主流程。
 
 ## macOS 本地流程编辑器 0.2.0
 

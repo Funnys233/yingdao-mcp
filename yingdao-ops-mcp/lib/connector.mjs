@@ -186,7 +186,7 @@ export async function getSpaces(tenantId) {
 }
 
 async function fetchTaskJobsPage({ tenantId, spaceId, runDate, status, page = 1, size = 50 }) {
-  const body = { page, size, runDate };
+  const body = { page, size, runDate, companyId: String(spaceId) };
   if (status) body.status = status;
   const resp = await connectorFetch('/connector/admin/task-jobs', {
     method: 'POST',

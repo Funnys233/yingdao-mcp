@@ -2,9 +2,11 @@ import { consoleFetch, loginConsole } from './auth.mjs';
 
 export async function searchApps({ appName, appType = '', includeCopies = false, page = 1, size = 20 } = {}) {
   const kw = String(appName || '').trim();
+  const body = { page, size, appName: kw };
+  if (appType) body.appType = appType;
   const resp = await consoleFetch('/api/console/app/list', {
     method: 'POST',
-    body: { page, size, appName: kw },
+    body,
   });
   const json = resp.json || {};
   if (!resp.ok || (json.code !== undefined && Number(json.code) !== 200)) {

@@ -2,12 +2,20 @@
   "mcpServers": {
     "yingdao": {
       "command": "C:\\Python39\\python.exe",
-      "args": ["C:\\tools\\yingdao-mcp\\server.py"],
+      "args": [
+        "C:\\tools\\yingdao-mcp\\server.py"
+      ],
       "env": {
         "PYTHONUTF8": "1",
         "PYTHONIOENCODING": "utf-8",
         "STUDIO_MCP_DEBUG": "0"
       }
+    },
+    "yingdao_ops": {
+      "command": "node",
+      "args": [
+        "C:\\tools\\yingdao-mcp\\yingdao-ops-mcp\\server.mjs"
+      ]
     }
   }
 }

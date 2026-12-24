@@ -1,12 +1,27 @@
 ---
 name: yingdao-connector-debug
 description: >-
-  Troubleshoot and debug 影刀 (ShadowBot) data connector errors end-to-end up to the Cloud PC handoff step (plus optional local Studio code fixes): pull abnormal task jobs, run records, and full RPA logs via connector or monitor web APIs; auto-add developer collaborators on failing connector apps and underlying instruction packs (指令集) in ShadowBot Console; switch/open apps in ShadowBot client via UIAutomation/mouse click when `xbot-bash` is unavailable; inspect failing `_block` code and selectors in Studio; and produce concise Cloud PC handoff reports. Use whenever the user asks to investigate ShadowBot connector exceptions, add collaborators for debugging, trace an error into an instruction pack, or prepare a Cloud PC troubleshooting handoff.
+  End-to-end 影刀 (ShadowBot) data connector troubleshooting via dual MCP servers — `yingdao_ops` MCP (`ops_health_check`, `connector_find_errors`, `connector_job_diagnosis`, `console_ensure_collaborator`, `resolve_activity_name`, `shadowbot_client_action`) and `yingdao` Studio MCP (`xbot-bash`) — with browser web API fallback only when MCP is unconfigured or blocked by CAPTCHA/2FA. Covers Step 0 MCP readiness check, pulling abnormal jobs and full RPA logs, auto-adding collaborators, switching ShadowBot client (`app` vs `activity`), minimal Studio fixes, publish/update-dependency loop, post-fix verification, ledger info summary, and Cloud PC handoff reports. Use whenever the user asks to investigate ShadowBot connector exceptions, add collaborators, trace errors into instruction packs, fix connector/activity bugs, or prepare a Cloud PC handoff.
 ---
 
 # 影刀数据连接器排错与协作者定位 (`yingdao-connector-debug`)
 
-本技能覆盖影刀数据连接器从「查报错」到「打开底层指令集精查根因 / 输出云电脑交接单」的完整闭环，涉及修改 Studio 代码时衔接 [yingdao-rpa-dev](../yingdao-rpa-dev/SKILL.md) 规范。
+本技能覆盖影刀数据连接器从「MCP 环境自检 → 查报错 → 自动加协作 → 切客户端精查根因 → 最小修复与发版闭环 → 重跑验证与台账信息 / 输出云电脑交接单」的完整闭环；涉及修改 Studio 代码时衔接 [yingdao-rpa-dev](../yingdao-rpa-dev/SKILL.md) 规范（若本地未安装该 companion skill，直接遵循本文件第 5 步的 `xbot-bash` 安全边界）。
+
+## 0. 前置自检与全流程 MCP 工具路由（必须先执行）
+
+> **重要**：安装本 Skill 不会自动注册 MCP Server。开工前**先检查当前会话是否同时挂载了两套 MCP**，未挂载时先明确告知用户如何配置，**严禁静默跳过 MCP 改走猜测或纯网页操作**：
+
+| 阶段 | 必选 / 首选工具 | 缺失或失败时的处理 |
+| --- | --- | --- |
+| **0. 自检** | `yingdao_ops`：`ops_health_check(test_login=true)`<br>`yingdao`：`xbot-bash app info`（需进 Studio 时） | 若工具不存在，先提醒用户注册对应 MCP（`yingdao-ops-mcp/server.mjs` + `.env`，及 `server.py`）并重启客户端；仅在用户同意或 `.env` 未配 / 403 验证码时回退到 [web-apis.md](./references/web-apis.md) |
+| **1. 查异常与日志** | `connector_find_errors` → `connector_job_diagnosis`（同步查看 `errorScreenshotUrl`） | 失败/被 403 拦截时回退浏览器同源接口 |
+| **2. 分诊** | 根据 `category`（`ops` / `element` / `code`）与截图分流 | `ops` 类直接输出结论收口 |
+| **3. 应用加协作** | `console_ensure_collaborator(app_name, app_type="app")` | 严禁传数字 `userId`；回退 Tab 3 接口 |
+| **4. 指令集定位与加协作** | `resolve_activity_name` → `console_ensure_collaborator(app_name, app_type="activity")` | 本地未缓存时先用 `shadowbot_client_action` 打开应用读 `process11` |
+| **5. 切客户端与改代码** | `shadowbot_client_action(action="search-open", section="app"\|"activity")` → `xbot-bash`（`app info` / `flow list` / `flow read` / `flow edit` / `diagnostics snapshot` / `app save`） | 切前必检 `has_unsaved_changes: false`；`xbot-bash` 不可用先确认 Studio 已打开并登录 |
+| **6. 发版与更新依赖** | `shadowbot_client_action` / 客户端右键发版 → 回主流程应用 `自定义指令管理` **单项更新** → 应用发版 | 经用户确认后执行，严禁点 `全部更新` |
+| **7. 验证与台账收口** | `connector_job_diagnosis` 复查最新重跑记录与日志 → 汇总台账字段与修前截图 | 若仍报错或冒出新问题，先通知用户再继续 |
 
 ## 核心原则（效率与边界）
 
@@ -71,6 +86,11 @@ description: >-
   4. **主流程应用发版**：关闭空闲 Studio 回到主列表 → `section="app"` 搜索主流程应用 → **右键该行 → `发版`** → 填写简明更新日志 → 点击 **`确定`**，确认状态变为 **`已发版`**（发版前确认用户同意发版，或按用户明确指令执行）。
 - **B. 需上云电脑操作（元素失效 / 页面改版 / 风控 / 现场复现）**：立即停止空转，按下面模板输出交接单。
   - **主动提示 Cookie 跨机调试**：若属页面迁移/大改版、多控件失效或需实下样本 Excel 核对表头与日期格式，主动提示用户用官方 **Cookie-Editor（MV3）** 将云电脑登录态导出 JSON 并**直接导入本地 Chrome**（**严禁把 Cookie 发到对话里**，详细步骤与回退方案见 [troubleshooting-playbook.md](./references/troubleshooting-playbook.md) §5），打开页面后由 AI 通过 `chrome-devtools` 精读真实 DOM。
+
+### 7. 重跑验证与台账收口（修复发版后执行）
+- 发版并触发重跑后，调用 `connector_job_diagnosis(tenant_id, space_id, job_id)` 核验最新运行记录是否变为 `complete`、并确认日志实际命中了修复分支与数据落地成功（`code: 200`）。
+- 若重跑期间冒出**非本次排查出的新问题**，先停下通知用户现象与影响，获确认后再处理。
+- 按需输出可直接粘贴到运维台账的精简字段（日期、公司/空间/店铺、平台、连接器名与发版号、数据集/表名、Task/Job ID、云电脑信息、修前报错、涉及指令集与版本、根因、最小修复方案、验证结果、修前报错截图）。
 
 ## 云电脑排查交接单模板
 
