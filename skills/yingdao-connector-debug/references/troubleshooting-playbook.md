@@ -93,3 +93,24 @@ Ant Design SPA 页面常出现多个 `.ant-modal-content` 叠加，且关闭后�
 
 - **无影云电脑窗口（`stream_viewer`）**：本质为远程视频流，内部无 DOM/UIAutomation 树。仅可做只读截屏辅助观察，**严禁**在未确认的情况下盲点云电脑内的删除、提交、输密等业务按钮。
 - **飞书多维表格画布（Canvas）虚拟渲染单元格**：通过 `chrome-devtools` 操作时，**严禁**在未确认单元格文本编辑器已聚焦的情况下发送 `Control+A` + `Backspace`（焦点一旦退回画布，会全选并清空整张表）；若不慎误清，立即通过右上角 **`... → 历史记录`** 预览并还原到上一分钟版本即可无损恢复。
+
+---
+
+## 5. 跨机 Cookie 调试流程（云电脑 → 本地 Chrome 读取真实 DOM）
+
+### 何时使用（主动提示用户）
+当遇到以下任一情况，仅靠报错截图和单条 `$x(...)` 不足以安全修改代码时，**主动提示用户用 Cookie 把云电脑登录态导到本地 Chrome**，由 AI 直接连接本地页面读取真实 DOM 并验证：
+- 目标平台整页迁移/大改版（如旧版页面重定向到新版，日期选择器、标题、店铺名、下载按钮全变了）；
+- 需要连续排查多个弹窗/子 Tab/下拉框的真实交互与唯一 XPath；
+- 需要实地点击下载一份样本 Excel，核对**表头列名、时间跨度（单日 vs 近 30 天）及日期格式**（如已变为 `YYYY-MM-DD` 时避免继续走 `%Y%m%d` 解析逻辑）。
+
+### 提示用户的标准步骤（安全脱敏）
+1. **插件准备**：确认云电脑与本地 Chrome 均已安装开源 **Cookie-Editor**（Manifest V3，认准作者 `Moustachauve` / [cookie-editor.com](https://cookie-editor.com/) / GitHub Release `cookie-editor-chrome-*.zip`；避开商店同名山寨 `EditThisCookie`）。若无法访问应用商店，可从 GitHub Release 下载 `.zip` 解压后在 `chrome://extensions/` 开启「开发者模式」→「加载已解压的扩展程序」。
+2. **在云电脑导出**：打开已登录的目标业务页面 → 点右上角 Cookie-Editor 图标 → 首次弹出权限请求时点 **`This site`**（并允许）→ 点底部最右侧第 4 个图标（**箭头向右出框 = Export**）→ 选择 **JSON**（复制到剪贴板）。
+3. **安全红线**：**提醒用户严禁把 Cookie JSON 粘贴到对话中**，仅在本地浏览器里直接导入。
+4. **在本地 Chrome 导入**：打开目标站点首页（如 `https://jdsz.jd.com/`）→ 点 Cookie-Editor 图标（同样点一次 `This site` 授权）→ 点底部第 3 个图标（**箭头向右进框 = Import**）→ 粘贴 JSON 并点 **Import** → **刷新页面**，进入目标报错页面后告知 AI。
+
+### AI 接手后的核验动作
+- 调用 `chrome-devtools` `list_pages` 定位目标标签页，优先用 `evaluate_script` 读取真实 DOM 并验证每条候选 XPath **唯一命中（`snapshotLength === 1`）**（重型页面 `take_screenshot` 若超时可直接依赖 DOM 结果）。
+- 若涉及数据导出，先点击下载一份样本并校验 Excel 表头、行数跨度和日期列格式；**若表结构或字段口径发生变化，必须先停下来请用户/客户确认后再改代码**。
+- **回退方案**：若站点因 IP/设备指纹变更踢下线，可提示用户额外导一次根域 Cookie（如 `.jd.com`）重试；仍失败则退回给用户一段只读 `F12` Console 勘察脚本在云电脑执行并贴回 JSON 结果。

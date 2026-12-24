@@ -56,7 +56,7 @@ description: >-
 - 若使用 `xbot-bash flow edit` 修改 VisualFlow 遇到编译报错：
   - `visualflow_parse_21044`（历史遗留失效原型块）：整页重编译被旧块拦截，**不要**擅自删除旧块或改磁盘文件，直接告知用户在 Studio UI 中单块修改；
   - `visualflow_parse_21043`（`authored_args_access`，老模板 `main` 正文使用了 `args` 变量）：在单次 `flow edit` 跨块替换中将正文内 `args` 统一重命名为 `run_args`（详见 [troubleshooting-playbook.md](./references/troubleshooting-playbook.md)）。
-- 涉及自定义入参透传（`导出密码`/剪贴板旧值/重试清空 `params`/明文日志脱敏）、Ant Design 多弹窗重名按钮 XPath 收窄与 DevTools `$x` 验真、以及外围工具（云电脑/飞书多维表格）安全边界时，先参阅 [troubleshooting-playbook.md](./references/troubleshooting-playbook.md)。
+- 涉及自定义入参透传（`导出密码`/剪贴板旧值/重试清空 `params`/明文日志脱敏）、Ant Design 多弹窗重名按钮 XPath 收窄与 DevTools `$x` 验真、跨机 Cookie 调试（云电脑 → 本地 Chrome），以及外围工具（云电脑/飞书多维表格）安全边界时，先参阅 [troubleshooting-playbook.md](./references/troubleshooting-playbook.md)。
 - 进入 Studio 后无缝切回 `yingdao` MCP `xbot-bash`：
   - `xbot-bash app info` → `flow list` → `flow read --flow <id> --block-nos <start:end>` → `selector get --name <元素名>` → `variable list`。
   - 对照 Traceback 行号、`_block` 名称、异常截图要点和入参，精确定位根因（是 XPath/选择器失效、逻辑边界、接口字段变更还是参数配置问题）。
@@ -68,6 +68,7 @@ description: >-
   3. **回主流程应用更新该指令集**：`section="app"` 搜索并打开主流程连接器应用进入 Studio → 左侧切 **`自定义指令`** Tab → 点击齿轮按钮 **`自定义指令管理`**（`HelpText="自定义指令管理"`）→ 仅找到刚发版的那一行点击 **`更新`**（`UpgradeButton`；**严禁**盲目点 `全部更新`，以免波及其他无关依赖）→ 等待变为 **`已是最新`** 且 `PART_UpdateTag` 显示新版本号 → 点击 `PART_Close` 关闭弹窗 → `xbot-bash app save`。
   4. **主流程应用发版**：关闭空闲 Studio 回到主列表 → `section="app"` 搜索主流程应用 → **右键该行 → `发版`** → 填写简明更新日志 → 点击 **`确定`**，确认状态变为 **`已发版`**（发版前确认用户同意发版，或按用户明确指令执行）。
 - **B. 需上云电脑操作（元素失效 / 页面改版 / 风控 / 现场复现）**：立即停止空转，按下面模板输出交接单。
+  - **主动提示 Cookie 跨机调试**：若属页面迁移/大改版、多控件失效或需实下样本 Excel 核对表头与日期格式，主动提示用户用官方 **Cookie-Editor（MV3）** 将云电脑登录态导出 JSON 并**直接导入本地 Chrome**（**严禁把 Cookie 发到对话里**，详细步骤与回退方案见 [troubleshooting-playbook.md](./references/troubleshooting-playbook.md) §5），打开页面后由 AI 通过 `chrome-devtools` 精读真实 DOM。
 
 ## 云电脑排查交接单模板
 
