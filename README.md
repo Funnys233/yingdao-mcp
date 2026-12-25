@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | **连接器排错 MCP（`yingdao_ops`）** | [yingdao-ops-mcp/server.mjs](yingdao-ops-mcp/README.md) | Node.js（零依赖）；Windows（含 UI 切换） | 直连官方连接器与控制台 API（**10 个工具**），查异常/配置、加协作、触发重跑、切客户端 |
 | **Studio 代理 MCP（`yingdao`）** | [server.py](server.py) | Python 3.7+ 标准库；影刀 6.3.x / 6.4.x | 连接运行中的影刀 Studio（自动发现动态端口、维持 `Mcp-Session-Id`），暴露 `xbot-bash` 等工具 |
-| **排错工作流 Skill** | [skills/yingdao-connector-debug/](skills/yingdao-connector-debug/SKILL.md) | 适用于支持 Skills 的 Agent | 内置 Step 0~7 排错 SOP、最小修改与新问题先通知规则、Cookie-Editor 跨机调试与避坑手册 |
+| **排错 & 开发工作流 Skill** | [skills/yingdao-connector-debug/](skills/yingdao-connector-debug/SKILL.md) | 适用于支持 Skills 的 Agent | 内置 Step 0~7 排错 SOP、变体开发流程篇（复制→发版→上架）、最小修改与新问题先通知规则、Cookie-Editor 跨机调试 |
 | **macOS 本地流程编辑器** | [macos/README.md](macos/README.md) | Python 3；影刀 1.22.20（`package_version = 2`） | 在 Mac 上只读/受控编辑本地明文流程工程 |
 
 > **目录结构**
@@ -139,7 +139,7 @@ node yingdao-ops-mcp\test\self_test.mjs
 - **Step 6**：发版更新依赖闭环（严禁点 `全部更新`）或输出云电脑交接单（支持 Cookie-Editor 跨机读真实 DOM）
 - **Step 7**：重跑验证、日志核验与台账信息汇总
 
-详细手册：[web-apis.md](skills/yingdao-connector-debug/references/web-apis.md) · [troubleshooting-playbook.md](skills/yingdao-connector-debug/references/troubleshooting-playbook.md) · [client-ui-switch.md](skills/yingdao-connector-debug/references/client-ui-switch.md)
+详细手册：[development-workflow.md](skills/yingdao-connector-debug/references/development-workflow.md)（开发流程篇） · [web-apis.md](skills/yingdao-connector-debug/references/web-apis.md) · [troubleshooting-playbook.md](skills/yingdao-connector-debug/references/troubleshooting-playbook.md) · [client-ui-switch.md](skills/yingdao-connector-debug/references/client-ui-switch.md)
 
 ---
 

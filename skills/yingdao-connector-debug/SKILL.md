@@ -1,7 +1,7 @@
 ---
 name: yingdao-connector-debug
 description: >-
-  End-to-end 影刀 (ShadowBot) data connector troubleshooting via dual MCP servers — `yingdao_ops` MCP (`ops_health_check`, `connector_find_errors`, `connector_job_diagnosis`, `console_ensure_collaborator`, `resolve_activity_name`, `shadowbot_client_action`) and `yingdao` Studio MCP (`xbot-bash`) — with browser web API fallback only when MCP is unconfigured or blocked by CAPTCHA/2FA. Covers Step 0 MCP readiness check, pulling abnormal jobs and full RPA logs, auto-adding collaborators, switching ShadowBot client (`app` vs `activity`), minimal Studio fixes, publish/update-dependency loop, post-fix verification, ledger info summary, and Cloud PC handoff reports. Use whenever the user asks to investigate ShadowBot connector exceptions, add collaborators, trace errors into instruction packs, fix connector/activity bugs, or prepare a Cloud PC handoff.
+  End-to-end 影刀 (ShadowBot) data connector troubleshooting via dual MCP servers — `yingdao_ops` MCP (`ops_health_check`, `connector_find_errors`, `connector_job_diagnosis`, `console_ensure_collaborator`, `resolve_activity_name`, `shadowbot_client_action`) and `yingdao` Studio MCP (`xbot-bash`) — with browser web API fallback only when MCP is unconfigured or blocked by CAPTCHA/2FA. Covers Step 0 MCP readiness check, pulling abnormal jobs and full RPA logs, auto-adding collaborators, switching ShadowBot client (`app` vs `activity`), minimal Studio fixes, publish/update-dependency loop, post-fix verification, ledger info summary, Cloud PC handoff reports, and new connector variant development/shelving ([references/development-workflow.md](./references/development-workflow.md)). Use whenever the user asks to investigate ShadowBot connector exceptions, add collaborators, trace errors into instruction packs, fix connector/activity bugs, copy/develop/publish/shelve a new connector variant, or prepare a Cloud PC handoff.
 ---
 
 # 影刀数据连接器排错与协作者定位 (`yingdao-connector-debug`)
@@ -111,6 +111,7 @@ description: >-
 ```
 
 ## 参考资料与脚本
+- 连接器变体开发流程篇（复制 → 新建指令 → 启用发版 → 副本改造 → 上架）：[references/development-workflow.md](./references/development-workflow.md)
 - 网页接口手册：[references/web-apis.md](./references/web-apis.md)
 - 实战排错与修复避坑手册：[references/troubleshooting-playbook.md](./references/troubleshooting-playbook.md)
 - 本地影刀客户端切换与映射指南：[references/client-ui-switch.md](./references/client-ui-switch.md)
