@@ -1,5 +1,5 @@
 import { getAuthStatus } from './lib/auth.mjs';
-import { findCompanyErrors, getJobDiagnosis, getTaskConfig, listRobotConfigs, searchTenants } from './lib/connector.mjs';
+import { findCompanyErrors, getJobDiagnosis, getTaskConfig, listRobotConfigs, retryTaskJobs, searchTenants } from './lib/connector.mjs';
 import { ensureCollaborator } from './lib/console.mjs';
 import { resolveActivityNames, runShadowBotUi } from './lib/shadowbot_client.mjs';
 
@@ -108,6 +108,27 @@ const TOOLS = [
         app_id: { type: 'string', description: 'Optional platformAppId (auto-inferred from robot binding if omitted).' },
       },
       required: ['tenant_id', 'space_id', 'task_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'connector_retry_jobs',
+    description:
+      'Write action: trigger retry for specific connector taskJobIds via PATCH /connector/admin/task-jobs/retry (deduplicated numeric IDs, max 50 per call). Only invoke after the user asks or confirms retrying those specific jobs.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tenant_id: { type: 'string', description: 'Tenant ID of the company.' },
+        space_id: { type: 'string', description: 'Space ID.' },
+        job_ids: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: 50,
+          description: 'List of numeric taskJobId strings to retry.',
+        },
+      },
+      required: ['tenant_id', 'space_id', 'job_ids'],
       additionalProperties: false,
     },
   },
@@ -223,6 +244,12 @@ async function handleToolCall(name, args = {}) {
         spaceId: args.space_id,
         taskId: args.task_id,
         appId: args.app_id || '',
+      });
+    case 'connector_retry_jobs':
+      return retryTaskJobs({
+        tenantId: args.tenant_id,
+        spaceId: args.space_id,
+        jobIds: args.job_ids,
       });
     case 'console_ensure_collaborator':
       return ensureCollaborator({

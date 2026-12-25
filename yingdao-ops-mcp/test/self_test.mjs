@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { encryptConnectorPassword, encryptConsolePassword, maskAccount } from '../lib/auth.mjs';
-import { classifyError, parseLogDiagnostics, redactConfigValue, redactTaskParams, todayInShanghai } from '../lib/connector.mjs';
+import { classifyError, normalizeRetryJobIds, parseLogDiagnostics, redactConfigValue, redactTaskParams, todayInShanghai } from '../lib/connector.mjs';
 import { resolveActivityNames } from '../lib/shadowbot_client.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -112,6 +112,17 @@ function testRedaction() {
   console.log('[PASS] Config & param redaction helpers');
 }
 
+function testRetryValidation() {
+  assert.deepEqual(normalizeRetryJobIds(['1032516479880335360', ' 1032516479880335360 ', '1032516479838392320']), [
+    '1032516479880335360',
+    '1032516479838392320',
+  ]);
+  assert.throws(() => normalizeRetryJobIds([]), /at least one/);
+  assert.throws(() => normalizeRetryJobIds(['abc123']), /Invalid taskJobId/);
+  assert.throws(() => normalizeRetryJobIds(Array.from({ length: 51 }, (_, i) => String(i + 1))), /Too many/);
+  console.log('[PASS] Retry job_ids validation');
+}
+
 function testResolveActivity() {
   const res = resolveActivityNames({ activityIds: [] });
   assert.equal(res.ok, true);
@@ -167,7 +178,7 @@ function testMcpStdio() {
 
         const tools = await rpc(2, 'tools/list', {});
         const toolNames = (tools.result?.tools || []).map((t) => t.name);
-        assert.equal(toolNames.length, 9, `Expected 9 tools, got ${toolNames.length}: ${toolNames.join(', ')}`);
+        assert.equal(toolNames.length, 10, `Expected 10 tools, got ${toolNames.length}: ${toolNames.join(', ')}`);
 
         const health = await rpc(3, 'tools/call', { name: 'ops_health_check', arguments: { test_login: true } });
         assert.equal(health.result?.isError, false);
@@ -189,7 +200,7 @@ function testMcpStdio() {
         child.stdin.end();
         child.once('exit', () => {
           assert.equal(stderr.trim(), '', `Unexpected stderr: ${stderr}`);
-          console.log('[PASS] MCP stdio JSON-RPC handshake, tools/list (9), ops_health_check');
+          console.log('[PASS] MCP stdio JSON-RPC handshake, tools/list (10), ops_health_check');
           resolve();
         });
       } catch (e) {
@@ -203,6 +214,7 @@ function testMcpStdio() {
 await testCrypto();
 testTriageAndParser();
 testRedaction();
+testRetryValidation();
 testResolveActivity();
 await testMcpStdio();
 console.log('ALL SELF-TESTS PASSED');

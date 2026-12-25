@@ -21,7 +21,7 @@ description: >-
 | **4. 指令集定位与加协作** | `resolve_activity_name` → `console_ensure_collaborator(app_name, app_type="activity")` | 本地未缓存时先用 `shadowbot_client_action` 打开应用读 `process11` |
 | **5. 切客户端与改代码** | `shadowbot_client_action(action="search-open", section="app"\|"activity")` → `xbot-bash`（`app info` / `flow list` / `flow read` / `flow edit` / `diagnostics snapshot` / `app save`） | 切前必检 `has_unsaved_changes: false`；`xbot-bash` 不可用先确认 Studio 已打开并登录 |
 | **6. 发版与更新依赖** | `shadowbot_client_action` / 客户端右键发版 → 回主流程应用 `自定义指令管理` **单项更新** → 应用发版 | 经用户确认后执行，严禁点 `全部更新` |
-| **7. 验证与台账收口** | `connector_job_diagnosis` 复查最新重跑记录与日志 → 汇总台账字段与修前截图 | 若仍报错或冒出新问题，先通知用户再继续 |
+| **7. 验证与台账收口** | 经用户确认后可用 `connector_retry_jobs` 触发重跑（单次 ≤50）→ `connector_job_diagnosis` 复查最新重跑记录与日志 → 汇总台账字段与修前截图 | 若仍报错或冒出新问题，先通知用户再继续 |
 
 ## 核心原则（效率与边界）
 

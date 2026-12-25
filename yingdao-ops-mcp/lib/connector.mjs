@@ -697,3 +697,58 @@ export async function getTaskConfig({ tenantId, spaceId, taskId, appId = '' } = 
   if (warnings.length > 0) out.warnings = warnings;
   return out;
 }
+
+const MAX_RETRY_BATCH = 50;
+
+export function normalizeRetryJobIds(jobIds = [], maxBatch = MAX_RETRY_BATCH) {
+  if (!Array.isArray(jobIds)) {
+    throw new Error('job_ids must be an array of numeric taskJobId strings.');
+  }
+  const seen = new Set();
+  const clean = [];
+  for (const raw of jobIds) {
+    const id = String(raw ?? '').trim();
+    if (!id) continue;
+    if (!/^\d+$/.test(id)) {
+      throw new Error(`Invalid taskJobId: "${id}". Expected numeric string.`);
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      clean.push(id);
+    }
+  }
+  if (clean.length === 0) {
+    throw new Error('Provide at least one valid taskJobId in job_ids.');
+  }
+  if (clean.length > maxBatch) {
+    throw new Error(`Too many job_ids (${clean.length}); maximum allowed per call is ${maxBatch}.`);
+  }
+  return clean;
+}
+
+export async function retryTaskJobs({ tenantId, spaceId, jobIds = [], maxBatch = MAX_RETRY_BATCH } = {}) {
+  const tid = String(tenantId || '').trim();
+  const sid = String(spaceId || '').trim();
+  if (!tid || !sid) {
+    throw new Error('tenant_id and space_id are required.');
+  }
+  const cleanIds = normalizeRetryJobIds(jobIds, maxBatch);
+  const resp = await connectorFetch('/connector/admin/task-jobs/retry', {
+    method: 'PATCH',
+    tenantId: tid,
+    spaceId: sid,
+    body: cleanIds,
+  });
+  const json = resp.json || {};
+  if (!resp.ok || (json.code !== undefined && Number(json.code) !== 200) || json.success === false) {
+    throw new Error(`task-jobs/retry failed (${json.code ?? resp.status}): ${json.msg || json.message || 'unknown'}`);
+  }
+  return {
+    ok: true,
+    tenantId: tid,
+    spaceId: sid,
+    retriedCount: cleanIds.length,
+    jobIds: cleanIds,
+    apiCode: json.code ?? resp.status,
+  };
+}
